@@ -118,7 +118,7 @@ function ImageResult({ log, image, index, actions }: { log: ImageLog; image: Sto
 function VideoResults({ log, actions }: { log: VideoLog; actions: CreateEntryActions }) {
     if (log.video) return <VideoResult log={log} video={log.video} actions={actions} />;
     if (hasUnverifiedVideoTask(log)) return <div className="max-w-[480px] rounded-xl border p-4 text-sm text-muted-foreground">无法核实这项视频任务的原连接。请到提交时的渠道查看任务结果。</div>;
-    if (log.status === "pending" && !log.error) return <div className="max-w-[480px]"><PendingResult kind="video" /></div>;
+    if (log.status === "pending" && !log.error) return <div className="max-w-[480px]"><PendingResult kind="video" progress={log.progress} /></div>;
     if (log.status === "pending") return <div className="max-w-[480px]"><div className="grid aspect-video place-items-center rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">{log.error || "等待查询结果"}<Button className="mt-3" variant="outline" size="xs" onClick={() => actions.onWaitVideo(log)}>查询原任务</Button></div></div>;
     return (
         <div className="max-w-[480px]">
@@ -182,10 +182,10 @@ function ResultButton({ label, icon, busy, onClick }: { label: string; icon: Rea
     return <Button variant="outline" size="xs" className="min-w-0 text-[11px]" aria-busy={busy} onClick={onClick}>{busy ? <LoaderCircle className="size-3.5 animate-spin" /> : icon}<span className="truncate">{label}</span></Button>;
 }
 
-function PendingResult({ kind }: { kind: "image" | "video" | "audio" }) {
+function PendingResult({ kind, progress }: { kind: "image" | "video" | "audio"; progress?: number }) {
     return (
         <div className={cn("grid place-items-center rounded-xl border border-dashed bg-muted/50 text-sm text-muted-foreground", kind === "image" ? "aspect-square" : kind === "video" ? "aspect-video" : "h-24")}>
-            <Shimmer className="text-sm">正在生成…</Shimmer>
+            <div className="text-center"><Shimmer className="text-sm">正在生成…</Shimmer>{kind === "video" && progress !== undefined ? <p className="mb-0 mt-1 text-xs">{progress}%</p> : null}</div>
         </div>
     );
 }

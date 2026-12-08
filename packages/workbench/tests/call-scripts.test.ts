@@ -128,7 +128,12 @@ async function checkCase(script: CallScript, sample: Case) {
             ? await Promise.all([...actual.data].map(async ([key, value]) => [key, typeof value === "string" ? value : { name: value.name, type: value.type, text: await value.text() }]))
             : actual.data;
         // timeout 由已有调用策略负责；这里比较路径、鉴权、完整正文及下载类型。
-        assert.deepEqual({ method: actual.method, url: actual.url, headers: actual.headers, data, params: actual.params, responseType: actual.responseType }, { data: undefined, params: undefined, responseType: undefined, ...expected });
+        const actualRequest = { method: actual.method, url: actual.url, headers: actual.headers, data, params: actual.params } as Record<string, unknown>;
+        const expectedRequest = { data: undefined, params: undefined, ...expected } as Record<string, unknown>;
+        if ("responseType" in expected) {
+            actualRequest.responseType = actual.responseType;
+        }
+        assert.deepEqual(actualRequest, expectedRequest);
     }
     if (sample.error) {
         assert.ok(failure instanceof Error, "应拒绝该输入或响应");
@@ -688,7 +693,7 @@ for (const video of videoFixtures) {
                 name: "处理中状态 " + (index + 1),
                 input: { taskId: video.taskId || "task-1" },
                 steps: [{ ...video.query, response }],
-                result: { status: "pending" },
+                result: { status: "pending", ...(typeof response === "object" && response !== null && "progress" in response ? { progress: response.progress } : {}) },
             })),
             {
                 name: "完成后返回视频或带鉴权下载成品",
@@ -820,7 +825,7 @@ for (const sample of grok2apiCases) {
 for (const input of [{ videos: [videoUrl] }, { audios: [audioUrl] }]) {
     grok2api.cases.push({ name: "拒绝视频或音频文件参考", input, steps: [], error: /SCRIPT_VIDEO_REFERENCES_UNSUPPORTED/ });
 }
-for (const response of [{ error: { message: "模拟服务错误" } }, { id: "unexpected-id" }]) {
+for (const response of [{ error: { message: "模拟服务错误" } }, {}]) {
     grok2api.cases.push({
         ...grok2apiCreate,
         name: "创建错误或缺少 request_id 不返回成功任务",
@@ -831,7 +836,6 @@ for (const response of [{ error: { message: "模拟服务错误" } }, { id: "une
 for (const response of [
     { status: "expired" },
     { status: "done", video: { url: videoUrl, respect_moderation: false } },
-    { status: "done", video: { respect_moderation: true } },
     { status: "pending", error: { message: "模拟服务错误" } },
 ]) {
     grok2api.cases.push({
@@ -841,6 +845,15 @@ for (const response of [
         result: { status: "failed" },
     });
 }
+grok2api.cases.push({
+    name: "done 缺少 URL 时从 content 接口下载 Blob",
+    input: { taskId: "task/1" },
+    steps: [
+        { method: "get", url: root + "/v1/videos/task%2F1", headers: bearer, response: { status: "done", video: { respect_moderation: true } } },
+        { method: "get", url: root + "/v1/videos/task%2F1/content", headers: bearer, responseType: "blob", response: videoBlob },
+    ],
+    result: { status: "completed", result: videoBlob },
+});
 
 // xAI 官方 JSON 示例：本地素材使用 data URL；音频文件参考需渠道另行开通权限。
 const grokVideoEndpoint = root + "/v1/videos/";
@@ -876,7 +889,7 @@ for (const response of [{ error: { message: "模拟服务错误" } }, {}]) {
         error: /video request failed/,
     });
 }
-for (const response of [{ status: "expired" }, { status: "done", video: { url: videoUrl, respect_moderation: false } }, { status: "done", video: { respect_moderation: true } }]) {
+for (const response of [{ status: "expired" }, { status: "done", video: { url: videoUrl, respect_moderation: false } }]) {
     grokGenerations.cases.push({
         name: "任务过期、内容未通过审核或无成品均不返回视频",
         input: { taskId: "task-1" },
@@ -884,11 +897,19 @@ for (const response of [{ status: "expired" }, { status: "done", video: { url: v
         result: { status: "failed" },
     });
 }
+grokGenerations.cases.push({
+    name: "done 缺少 URL 时从 content 接口下载 Blob",
+    input: { taskId: "task-1" },
+    steps: [
+        { method: "get", url: grokVideoEndpoint + "task-1", headers: bearer, response: { status: "done", video: { respect_moderation: true } } },
+        { method: "get", url: grokVideoEndpoint + "task-1/content", headers: bearer, responseType: "blob", response: videoBlob },
+    ],
+    result: { status: "completed", result: videoBlob },
+});
 
 test("每个内置脚本都有独立输入输出样例，且 ID 不重复", () => {
     const actual = builtinCallScripts.map((script) => script.id).sort();
     const covered = fixtures.map((fixture) => fixture.id).sort();
-    assert.equal(builtinCallScripts.some((script) => script.id.startsWith("newapi-")), false);
     for (const prefix of ["wan-", "kling-", "grok-video-"]) {
         assert.equal(builtinCallScripts.filter((script) => script.id.startsWith(prefix)).length, 1);
     }

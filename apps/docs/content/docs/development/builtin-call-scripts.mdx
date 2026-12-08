@@ -62,7 +62,7 @@ Chat Completions 音频需使用支持音频输出的模型。脚本请求 `moda
 
 图片设置建议选 1K 或 2K、质量自动/低/中；`quality` 仅用于支持它的 `grok-imagine-image-2.0`。生成数量为 1–10，编辑最多使用 5 张参考图。比例与分辨率分别提交为 `aspect_ratio` 和小写 `resolution`，不静默降低用户选择的档位或截断参考图；其他设置是否支持由所选模型决定。依据：[图片生成](https://docs.x.ai/developers/model-capabilities/images/generation)、[图片编辑](https://docs.x.ai/developers/model-capabilities/images/editing)、[多图编辑](https://docs.x.ai/developers/model-capabilities/images/multi-image-editing)和[图片 REST 文档](https://docs.x.ai/developers/rest-api-reference/inference/images)。
 
-视频仅保留生成入口，使用 `POST /v1/videos/generations`。创建返回 `request_id`，随后通过 `GET /v1/videos/{request_id}` 查询；`pending` 继续等待，`done` 且成品通过审核才返回视频，失败或过期结束任务。应用负责轮询和刷新恢复，脚本不另设轮询时限或自动重试。
+Grok Imagine Video 使用 `POST /v1/videos/generations` 创建任务，兼容 `id`、`task_id`、`request_id` 和 `data` 包装；随后通过 `GET /v1/videos/{id}` 查询，映射常见排队、运行、成功和失败状态，并显示服务提供的进度。完成后从 `/content` 下载视频，或读取 `video.url`、`data.url` 等结果链接；API Key 只发送到渠道域名，外部结果链接不携带密钥。查询和下载遇到 429、5xx 或网络异常时按 1、2、4 秒退避，最多重试三次，不重试创建请求。
 
 视频「首尾帧」模式将图片依次放入 `image`、`last_frame`，「全能参考」模式使用 `reference_images`。连接音频不会改变首尾帧的用途，音频放入 `reference_audios`；自有音频文件参考需服务额外开通权限，当前面板未提供预设音色或中间关键帧时间设置。公开链接与 data URL 直接使用，本地图片、音频转为 Base64，无需对象存储。
 
@@ -115,8 +115,8 @@ Kling 只选择「Kling 协议视频」，由是否连接图片决定创建路�
 
 另有以下通用或专用入口：
 
-- `Grok2API 协议视频`：`POST /v1/videos/generations`，用于 chenyme/grok2api；文生、单张首帧或多图参考，使用 `GET /v1/videos/{request_id}` 查询。
-- `Videos 协议视频`：`POST /v1/videos`，使用标准 `input_reference` 上传一张参考图；`GET /v1/videos/{id}` 查询，必要时从 `/{id}/content` 下载。适用于提供该格式的服务。
+- `Grok2API 协议视频`：`POST /v1/videos/generations`，用于 chenyme/grok2api 与兼容的 Sub2API；文生、单张首帧或多图参考，使用 `GET /v1/videos/{id}` 查询。
+- `Videos 协议视频`：`POST /v1/videos`，使用标准 `input_reference` 上传一张参考图；`GET /v1/videos/{id}` 查询，必要时从 `/{id}/content` 下载。New API 使用该脚本。
 - `Videos 扩展协议视频`：同为 `/v1/videos`，使用 `first_frame`、`image[]`、`video[]`、`audio[]` 等扩展文件字段，仅用于明确支持这些字段的服务。
 - 保留 Gemini 原生 Veo 和 Agnes 视频脚本；Agnes 的本地参考素材同样可通过对象存储转成公开链接。
 
@@ -124,7 +124,7 @@ Kling 只选择「Kling 协议视频」，由是否连接图片决定创建路�
 
 渠道填写服务根地址，例如方舟 `https://ark.cn-beijing.volces.com`、百炼 `https://dashscope.aliyuncs.com`；支持保留部署子目录。通用模型拉取默认走 `/v1/models`，服务没有该列表时，可在模型选择窗口手工填入模型 ID，并按服务支持的格式选择调用方式。
 
-时长、比例、分辨率、素材组合按所选模型填写。脚本不擅自替换模型、不自动降档、不重试创建请求；未新增轮询时限。未知、失败、取消、过期或无成品的终态不会当作生成成功。通用视频设置不能表达的专用参数，可在独立脚本中按服务文档调整。
+时长、比例、分辨率、素材组合按所选模型填写。脚本不擅自替换模型、不自动降档或重试创建请求。未知、失败、取消、过期或无成品的终态不会当作生成成功。通用视频设置不能表达的专用参数，可在独立脚本中按服务文档调整。
 
 Seedance 参数参考[火山方舟视频生成文档](https://console.volcengine.com/ark/region%3Acn-beijing/docs/create-video-generation-task-api)。
 

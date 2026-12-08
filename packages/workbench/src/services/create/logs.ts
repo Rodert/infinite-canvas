@@ -51,6 +51,7 @@ export type VideoLog = {
     resolution: string;
     seconds: string;
     status: "pending" | "success" | "failed" | "interrupted";
+    progress?: number;
     taskId?: string;
     task?: WorkbenchVideoTask;
     video?: StoredOutputVideo;

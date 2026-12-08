@@ -191,6 +191,10 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
         activeVideoLogs.current.add(log.id);
         startSession(log.sessionId || "");
         let received = false;
+        const onVideoProgress = (progress: number) => {
+            records.update(log.id, (current) => current.kind === "video" ? { ...current, progress } : current);
+            void updateGenerationRecord<VideoLog>("video", log.id, log.generationId, (current) => ({ ...current, progress })).then((saved) => { if (saved) notifyCreateSessionsChanged(); }).catch(() => {});
+        };
         try {
             let delivery: VideoDelivery;
             try {
@@ -201,7 +205,7 @@ export function useCreateGeneration(records: RecordsApi, pageSignal: { current: 
                         const next = buildVideoConfig({ ...useConfigStore.getState().config, ...log.config }, log.task!.model);
                         if (await videoChannelFingerprint(next, log.task!.model, log.generationId) !== log.task!.channelFingerprint) throw new ModelExecutionError("MODEL_VIDEO_CONNECTION_CHANGED");
                         return next;
-                    }, log.task!, { signal }));
+                    }, log.task!, { signal, onVideoProgress }));
                 savingVideoResults.add(log.id);
                 received = true;
                 delivery = makeVideoDelivery(log, { status: "success", video: await prepareVideoResult(log.generationId, result, log.createdAt) });

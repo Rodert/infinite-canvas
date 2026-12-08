@@ -1,10 +1,12 @@
 import type { CallScript } from "@infinite-canvas/shared/models";
 import { createCallScriptSource } from "./template.js";
 
+import { compatibleVideoQuery } from "./compatible-video.js";
+
 export const grok2apiScripts: CallScript[] = [
     {
         id: "grok2api-video",
-        name: "Grok2API 协议视频",
+        name: "Grok2API / Sub2API 视频",
         description: "POST /v1/videos/generations\n查询：GET /v1/videos/{request_id}\n支持文生、单张首帧、多图参考；不支持尾帧、视频或音频素材。声音与水印由服务决定。",
         logo: "/icons/grok.svg",
         invertInDark: true,
@@ -19,23 +21,7 @@ export const grok2apiScripts: CallScript[] = [
     options,
     utils,
 } = params;
-// chenyme/grok2api：创建返回 request_id，查询返回 pending / done / failed。
-if (taskId) {
-    const state = await utils.http.get("/videos/" + encodeURIComponent(taskId));
-    if (state.error) {
-        return { status: "failed" };
-    }
-    if (state.status === "done" && state.video?.url && state.video.respect_moderation === true) {
-        return {
-            status: "completed",
-            result: { url: state.video.url },
-        };
-    }
-    if (state.status === "pending") {
-        return { status: "pending" };
-    }
-    return { status: "failed" };
-}
+${compatibleVideoQuery}
 // 尾帧和音视频文件参考不受支持，不丢弃素材或改为其他用途。
 if (
     videos.length ||
@@ -66,9 +52,6 @@ if (references.length) {
     }
 }
 const created = await utils.http.post("/videos/generations", data);
-if (created.error || !created.request_id) {
-    throw new Error("video request failed");
-}
-return { id: created.request_id };`),
+return { id: videoTaskId(created) };`),
     },
 ];

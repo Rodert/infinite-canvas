@@ -1,6 +1,7 @@
 import type { CallScript } from "@infinite-canvas/shared/models";
 import { createCallScriptSource } from "./template.js";
 import { createVideoProtocolScript } from "./video-template.js";
+import { compatibleVideoQuery } from "./compatible-video.js";
 
 // xAI 图片编辑使用 JSON；不能复用 Images 脚本的 multipart/form-data。
 const imageScript: CallScript = {
@@ -57,23 +58,7 @@ export const xaiScripts: CallScript[] = [imageScript, createVideoProtocolScript(
     "POST {root}/generations\n支持文生、图生与多图参考；首尾帧需 1.5 模型，音频文件参考需额外权限。",
     { logo: "/icons/grok.svg", invertInDark: true },
     {
-        query: String.raw`if (taskId) {
-    const state = await utils.request({
-        method: "get",
-        url: root + "/" + encodeURIComponent(taskId),
-        headers,
-    });
-    if (state.status === "done" && state.video?.url && state.video.respect_moderation === true) {
-        return {
-            status: "completed",
-            result: { url: state.video.url },
-        };
-    }
-    if (state.status === "pending") {
-        return { status: "pending" };
-    }
-    return { status: "failed" };
-}`,
+        query: String.raw`${compatibleVideoQuery}`,
         create: String.raw`const data = {
     model,
     prompt,

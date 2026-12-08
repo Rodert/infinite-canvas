@@ -30,6 +30,7 @@ export async function waitForVideoGenerationTask(config: AiConfig | (() => Promi
         const current = typeof config === "function" ? await config() : config;
         options?.signal?.throwIfAborted();
         const state = await pollVideoGenerationTask(current, task, options);
+        if (state.status === "pending" && state.progress !== undefined) options?.onVideoProgress?.(state.progress);
         if (state.status === "completed") return state.result;
         if (state.status === "failed") {
             const error = new Error(state.error);
